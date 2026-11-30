@@ -3,9 +3,15 @@ import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import type { MonitoredSim, TelcoSlug } from '@/types/simguard';
 
-const props = defineProps<{
-    sim: MonitoredSim;
-}>();
+const props = withDefaults(
+    defineProps<{
+        sim: MonitoredSim;
+        walletBalanceKobo?: number;
+    }>(),
+    {
+        walletBalanceKobo: 0,
+    },
+);
 
 const processing = ref(false);
 
@@ -17,11 +23,28 @@ const telcoBadge: Record<TelcoSlug, { label: string; classes: string }> = {
 };
 
 const isCompromised = computed(() => props.sim.status === 'compromised_woken_up');
+const canAffordRenewal = computed(() => props.walletBalanceKobo >= 10000);
 
 const progressPercent = computed(() => {
     if (props.sim.mode !== 'keep_alive' || props.sim.days_remaining === null) return 0;
     return Math.min(100, Math.max(5, Math.round((props.sim.days_remaining / 120) * 100)));
 });
+
+const renewNow = () => {
+    if (!canAffordRenewal.value || processing.value) return;
+
+    processing.value = true;
+    router.post(
+        `/sims/${props.sim.id}/renew`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                processing.value = false;
+            },
+        },
+    );
+};
 
 const switchMode = () => {
     const nextMode = props.sim.mode === 'keep_alive' ? 'watchdog' : 'keep_alive';
@@ -127,9 +150,24 @@ const removeSim = () => {
                             :style="{ width: `${progressPercent}%` }"
                         />
                     </div>
-                    <p class="mt-1.5 text-[11px] text-slate-500">
-                        Resets telco inactivity clock 60 days before NCC barring.
-                    </p>
+                    <div class="mt-2.5 flex items-center justify-between gap-2">
+                        <p class="text-[11px] text-slate-500">
+                            Resets clock 60 days before NCC barring.
+                        </p>
+                        <button
+                            type="button"
+                            :disabled="processing || !canAffordRenewal"
+                            :title="
+                                canAffordRenewal
+                                    ? 'Send ₦50 airtime now and reset 120-day timer'
+                                    : 'Fund at least ₦100 in your wallet first'
+                            "
+                            class="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                            @click="renewNow"
+                        >
+                            Renew Now (₦100)
+                        </button>
+                    </div>
                 </template>
 
                 <template v-else>

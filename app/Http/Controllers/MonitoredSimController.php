@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Jobs\ProcessKeepAliveTopupJob;
 
 class MonitoredSimController extends Controller
 {
@@ -23,7 +24,7 @@ class MonitoredSimController extends Controller
             ->with('bankLinks')
             ->latest()
             ->get()
-            ->map(fn (MonitoredSim $sim) => [
+            ->map(fn(MonitoredSim $sim) => [
                 'id' => $sim->id,
                 'label' => $sim->label,
                 'phone_number' => $sim->phone_number,
@@ -41,7 +42,7 @@ class MonitoredSimController extends Controller
             ->latest()
             ->take(10)
             ->get()
-            ->map(fn (WalletTransaction $tx) => [
+            ->map(fn(WalletTransaction $tx) => [
                 'id' => $tx->id,
                 'reference' => $tx->reference,
                 'type' => $tx->type,
@@ -83,7 +84,7 @@ class MonitoredSimController extends Controller
 
             $links = collect($validated['bank_keys'])
                 ->unique()
-                ->map(fn (string $key) => ['bank_key' => $key])
+                ->map(fn(string $key) => ['bank_key' => $key])
                 ->all();
 
             $sim->bankLinks()->createMany($links);
@@ -118,5 +119,27 @@ class MonitoredSimController extends Controller
         $sim->delete();
 
         return back()->with('success', 'SIM removed from vault.');
+    }
+
+    public function renewNow(Request $request, MonitoredSim $sim): RedirectResponse
+    {
+        abort_unless($sim->user_id === $request->user()->id, 403);
+
+        if ($sim->mode !== 'keep_alive') {
+            return back()->with('error', 'Switch this SIM to Keep-Alive mode before renewing.');
+        }
+
+        $wallet = $request->user()->getOrCreateWallet();
+
+        if ($wallet->balance_kobo < ProcessKeepAliveTopupJob::TOTAL_CHARGE_KOBO) {
+            return back()->with('error', 'Insufficient wallet balance. Fund at least ₦100 first.');
+        }
+
+        ProcessKeepAliveTopupJob::dispatch($sim->id, force: true);
+
+        return back()->with(
+            'success',
+            "₦50 airtime keep-alive queued for {$sim->local_number}. Refresh in a few seconds to see the updated ledger.",
+        );
     }
 }

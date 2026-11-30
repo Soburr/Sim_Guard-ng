@@ -10,6 +10,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/sims', [MonitoredSimController::class, 'store'])->name('sims.store');
     Route::patch('/sims/{sim}/mode', [MonitoredSimController::class, 'toggleMode'])->name('sims.toggle-mode');
     Route::delete('/sims/{sim}', [MonitoredSimController::class, 'destroy'])->name('sims.destroy');
+    Route::post('/sims/{sim}/renew', [MonitoredSimController::class, 'renewNow'])->name('sims.renew');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

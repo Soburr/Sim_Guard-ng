@@ -142,7 +142,7 @@ const compromisedCount = computed(
 
             <!-- SIM Grid or Empty State -->
             <div v-if="sims.length > 0" class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                <SimVaultCard v-for="sim in sims" :key="sim.id" :sim="sim" />
+                <SimVaultCard v-for="sim in sims" :key="sim.id" :sim="sim" :wallet-balance-kobo="wallet.balance_kobo" />
             </div>
 
             <div
