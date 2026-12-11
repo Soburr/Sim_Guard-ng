@@ -11,3 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('sims:keep-alive')
     ->hourly()
     ->withoutOverlapping();
+
+Schedule::command('sims:poll-network')
+    ->everySixHours()
+    ->withoutOverlapping();

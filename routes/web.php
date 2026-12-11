@@ -11,6 +11,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::patch('/sims/{sim}/mode', [MonitoredSimController::class, 'toggleMode'])->name('sims.toggle-mode');
     Route::delete('/sims/{sim}', [MonitoredSimController::class, 'destroy'])->name('sims.destroy');
     Route::post('/sims/{sim}/renew', [MonitoredSimController::class, 'renewNow'])->name('sims.renew');
+    Route::patch('/emergency-contact', [MonitoredSimController::class, 'updateEmergencyContact'])->name('emergency-contact.update');
+    Route::post('/sims/{sim}/simulate-wakeup', [MonitoredSimController::class, 'simulateWakeup'])->name('sims.simulate-wakeup');
+    Route::patch('/sims/{sim}/reset-alert', [MonitoredSimController::class, 'resetAlert'])->name('sims.reset-alert');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

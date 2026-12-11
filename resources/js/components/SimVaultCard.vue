@@ -7,9 +7,11 @@ const props = withDefaults(
     defineProps<{
         sim: MonitoredSim;
         walletBalanceKobo?: number;
+        isMockWatchdog?: boolean;
     }>(),
     {
         walletBalanceKobo: 0,
+        isMockWatchdog: false,
     },
 );
 
@@ -36,6 +38,38 @@ const renewNow = () => {
     processing.value = true;
     router.post(
         `/sims/${props.sim.id}/renew`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                processing.value = false;
+            },
+        },
+    );
+};
+
+const simulateWakeup = () => {
+    if (processing.value) return;
+
+    processing.value = true;
+    router.post(
+        `/sims/${props.sim.id}/simulate-wakeup`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                processing.value = false;
+            },
+        },
+    );
+};
+
+const resetAlert = () => {
+    if (processing.value) return;
+
+    processing.value = true;
+    router.patch(
+        `/sims/${props.sim.id}/reset-alert`,
         {},
         {
             preserveScroll: true,
@@ -130,9 +164,19 @@ const removeSim = () => {
                 v-if="isCompromised"
                 class="mt-4 rounded-xl border border-red-200 bg-white p-3 text-xs text-red-900"
             >
-                <p class="font-semibold">
-                    This line reconnected to the mobile network. Tap a bank below to block USSD immediately:
-                </p>
+                <div class="flex items-start justify-between gap-2">
+                    <p class="font-semibold">
+                        This line reconnected to the mobile network. Tap a bank below to block USSD immediately:
+                    </p>
+                    <button
+                        type="button"
+                        :disabled="processing"
+                        class="shrink-0 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        @click="resetAlert"
+                    >
+                        Clear Alert
+                    </button>
+                </div>
             </div>
 
             <!-- Lifecycle Countdown or Watchdog Probe Status -->
@@ -177,9 +221,20 @@ const removeSim = () => {
                             {{ sim.last_probe_at ? `Checked ${sim.last_probe_at}` : 'Queued for first check' }}
                         </span>
                     </div>
-                    <p class="mt-1 text-[11px] text-slate-500">
-                        Probed every 6 hours. Instant WhatsApp &amp; SMS alert triggers if activated.
-                    </p>
+                    <div class="mt-2 flex items-center justify-between gap-2">
+                        <p class="text-[11px] text-slate-500">
+                            Probed every 6 hours for reactivation.
+                        </p>
+                        <button
+                            v-if="isMockWatchdog && !isCompromised"
+                            type="button"
+                            :disabled="processing"
+                            class="shrink-0 rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                            @click="simulateWakeup"
+                        >
+                            Simulate Wake-Up
+                        </button>
+                    </div>
                 </template>
             </div>
 

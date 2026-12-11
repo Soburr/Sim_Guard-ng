@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AddSimModal from '@/components/AddSimModal.vue';
 import FundWalletModal from '@/components/FundWalletModal.vue';
@@ -18,6 +18,12 @@ const props = withDefaults(
         sims?: MonitoredSim[];
         availableBanks?: Record<string, BankConfig>;
         hasEmergencyPhone?: boolean;
+        emergencyContact?: {
+            phone: string;
+            whatsapp: boolean;
+            email: boolean;
+        };
+        isMockWatchdog?: boolean;
         wallet?: WalletSummary;
         transactions?: WalletTransactionItem[];
     }>(),
@@ -25,6 +31,8 @@ const props = withDefaults(
         sims: () => [],
         availableBanks: () => ({}),
         hasEmergencyPhone: false,
+        emergencyContact: () => ({ phone: '', whatsapp: true, email: true }),
+        isMockWatchdog: false,
         wallet: () => ({ balance_kobo: 0, topup_cost_kobo: 10000 }),
         transactions: () => [],
     },
@@ -37,6 +45,22 @@ const flash = computed(
 
 const showAddModal = ref(false);
 const showFundModal = ref(false);
+const editingContact = ref(!props.hasEmergencyPhone);
+
+const contactForm = useForm({
+    emergency_phone: props.emergencyContact.phone,
+    alert_via_whatsapp: props.emergencyContact.whatsapp,
+    alert_via_email: props.emergencyContact.email,
+});
+
+const saveEmergencyContact = () => {
+    contactForm.patch('/emergency-contact', {
+        preserveScroll: true,
+        onSuccess: () => {
+            editingContact.value = false;
+        },
+    });
+};
 
 const keepAliveCount = computed(() => props.sims.filter((s) => s.mode === 'keep_alive').length);
 const watchdogCount = computed(() => props.sims.filter((s) => s.mode === 'watchdog').length);
@@ -50,7 +74,7 @@ const compromisedCount = computed(
 
     <AppLayout>
         <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-            <!-- Flash Notifications (Paystack Callback / SIM Actions) -->
+            <!-- Flash Notifications -->
             <div
                 v-if="flash.success"
                 class="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900"
@@ -64,21 +88,83 @@ const compromisedCount = computed(
                 {{ flash.error }}
             </div>
 
-            <!-- Missing Emergency Phone Warning -->
+            <!-- Emergency Alert Contact Banner / Inline Setup -->
             <div
-                v-if="!hasEmergencyPhone"
-                class="flex flex-col items-start justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:flex-row sm:items-center"
+                class="rounded-2xl border p-4"
+                :class="
+                    hasEmergencyPhone
+                        ? 'border-slate-200 bg-white'
+                        : 'border-amber-300 bg-amber-50'
+                "
             >
-                <div class="text-xs text-amber-950">
-                    <span class="font-bold">Action Required:</span> You haven't set an active emergency
-                    WhatsApp/SMS number yet. We need a working line to alert you if a monitored SIM wakes up.
-                </div>
-                <Link
-                    href="/settings/profile"
-                    class="shrink-0 rounded-xl bg-amber-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-950"
+                <div
+                    v-if="hasEmergencyPhone && !editingContact"
+                    class="flex flex-col justify-between gap-2 sm:flex-row sm:items-center"
                 >
-                    Set Alert Number
-                </Link>
+                    <div class="text-xs text-slate-700">
+                        <span class="font-bold text-slate-900">Emergency Alert Line:</span>
+                        <span class="ml-1.5 font-mono font-semibold">{{ emergencyContact.phone }}</span>
+                        <span class="ml-2 text-slate-500">
+                            (Email{{ emergencyContact.whatsapp ? ' + WhatsApp/SMS' : ' + SMS' }})
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        class="self-start text-xs font-semibold text-emerald-700 hover:text-emerald-800 sm:self-auto"
+                        @click="editingContact = true"
+                    >
+                        Change Alert Number
+                    </button>
+                </div>
+
+                <form v-else class="space-y-3" @submit.prevent="saveEmergencyContact">
+                    <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+                        <div class="flex-1">
+                            <label class="block text-xs font-bold text-slate-900">
+                                Active Emergency WhatsApp / SMS Number *
+                            </label>
+                            <p class="text-[11px] text-slate-600">
+                                Enter your daily working line (not a dormant SIM) so we can alert you if a monitored SIM wakes up.
+                            </p>
+                            <input
+                                v-model="contactForm.emergency_phone"
+                                type="tel"
+                                placeholder="0803 123 4567"
+                                required
+                                class="mt-1.5 w-full max-w-xs rounded-xl border border-slate-300 bg-white px-3.5 py-2 font-mono text-xs focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-none"
+                            />
+                            <p v-if="contactForm.errors.emergency_phone" class="mt-1 text-xs text-red-600">
+                                {{ contactForm.errors.emergency_phone }}
+                            </p>
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <label class="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                                <input
+                                    v-model="contactForm.alert_via_whatsapp"
+                                    type="checkbox"
+                                    class="rounded border-slate-300 text-emerald-600"
+                                />
+                                WhatsApp
+                            </label>
+                            <label class="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+                                <input
+                                    v-model="contactForm.alert_via_email"
+                                    type="checkbox"
+                                    class="rounded border-slate-300 text-emerald-600"
+                                />
+                                Email
+                            </label>
+                            <button
+                                type="submit"
+                                :disabled="contactForm.processing"
+                                class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                            >
+                                {{ contactForm.processing ? 'Saving...' : 'Save Alert Line' }}
+                            </button>
+                        </div>
+                    </div>
+                </form>
             </div>
 
             <!-- Page Header -->
@@ -142,7 +228,13 @@ const compromisedCount = computed(
 
             <!-- SIM Grid or Empty State -->
             <div v-if="sims.length > 0" class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-                <SimVaultCard v-for="sim in sims" :key="sim.id" :sim="sim" :wallet-balance-kobo="wallet.balance_kobo" />
+                <SimVaultCard
+                    v-for="sim in sims"
+                    :key="sim.id"
+                    :sim="sim"
+                    :wallet-balance-kobo="wallet.balance_kobo"
+                    :is-mock-watchdog="isMockWatchdog"
+                />
             </div>
 
             <div

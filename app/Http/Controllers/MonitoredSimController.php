@@ -12,6 +12,9 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use App\Jobs\ProcessKeepAliveTopupJob;
+use App\Jobs\CheckSimStateJob;
+use App\Support\NigerianPhone;
+use Illuminate\Support\Facades\Cache;
 
 class MonitoredSimController extends Controller
 {
@@ -56,9 +59,15 @@ class MonitoredSimController extends Controller
             'sims' => $sims,
             'availableBanks' => config('nigerian_banks'),
             'hasEmergencyPhone' => filled($user->emergency_phone),
+            'emergencyContact' => [
+                'phone' => $user->emergency_phone ? '0' . substr($user->emergency_phone, 4) : '',
+                'whatsapp' => (bool) $user->alert_via_whatsapp,
+                'email' => (bool) $user->alert_via_email,
+            ],
+            'isMockWatchdog' => config('services.watchdog.driver') === 'mock',
             'wallet' => [
                 'balance_kobo' => $wallet->balance_kobo,
-                'topup_cost_kobo' => 10000,
+                'topup_cost_kobo' => 10000, // ₦50 airtime + ₦50 service fee
             ],
             'transactions' => $transactions,
         ]);
@@ -141,5 +150,62 @@ class MonitoredSimController extends Controller
             'success',
             "₦50 airtime keep-alive queued for {$sim->local_number}. Refresh in a few seconds to see the updated ledger.",
         );
+    }
+
+    public function updateEmergencyContact(Request $request): RedirectResponse
+    {
+        $normalized = NigerianPhone::normalize($request->input('emergency_phone'));
+
+        $request->merge([
+            'emergency_phone' => $normalized,
+        ]);
+
+        $validated = $request->validate([
+            'emergency_phone' => ['required', 'regex:/^\+234(70|80|81|90|91)\d{8}$/'],
+            'alert_via_whatsapp' => ['boolean'],
+            'alert_via_email' => ['boolean'],
+        ], [
+            'emergency_phone.regex' => 'Enter a valid 11-digit active Nigerian number (e.g., 0803 123 4567).',
+        ]);
+
+        $request->user()->update([
+            'emergency_phone' => $validated['emergency_phone'],
+            'alert_via_whatsapp' => (bool) ($validated['alert_via_whatsapp'] ?? true),
+            'alert_via_email' => (bool) ($validated['alert_via_email'] ?? true),
+        ]);
+
+        return back()->with('success', 'Emergency alert contact saved.');
+    }
+
+    public function simulateWakeup(Request $request, MonitoredSim $sim): RedirectResponse
+    {
+        abort_unless($sim->user_id === $request->user()->id, 403);
+        abort_unless(config('services.watchdog.driver') === 'mock', 403);
+
+        if ($sim->mode !== 'watchdog') {
+            return back()->with('error', 'Switch this SIM to Watchdog mode first.');
+        }
+
+        Cache::put("watchdog_mock_state:{$sim->phone_number}", 'REACHABLE', 600);
+        CheckSimStateJob::dispatch($sim->id);
+
+        return back()->with(
+            'success',
+            "Simulated network wake-up queued for {$sim->local_number}. Refresh in a few seconds to view the alert.",
+        );
+    }
+
+    public function resetAlert(Request $request, MonitoredSim $sim): RedirectResponse
+    {
+        abort_unless($sim->user_id === $request->user()->id, 403);
+
+        Cache::forget("watchdog_mock_state:{$sim->phone_number}");
+
+        $sim->update([
+            'status' => $sim->mode === 'keep_alive' ? 'active' : 'dormant',
+            'last_network_state' => null,
+        ]);
+
+        return back()->with('success', "Alert cleared for {$sim->local_number}.");
     }
 }
