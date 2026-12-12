@@ -73,52 +73,81 @@ class MonitoredSimController extends Controller
         ]);
     }
 
-    public function store(StoreMonitoredSimRequest $request): RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validated();
+        $normalized = NigerianPhone::normalize((string) $request->input('phone_number'));
 
-        DB::transaction(function () use ($request, $validated) {
-            $isKeepAlive = $validated['mode'] === 'keep_alive';
-            $daysElapsed = (int) ($validated['last_used_days_ago'] ?? 0);
-            $daysUntilDue = max(1, 120 - $daysElapsed);
+        $request->merge([
+            'phone_number' => $normalized,
+        ]);
 
+        // Extract valid bank slugs whether config/nigerian_banks.php is associative or indexed
+        $validBankCodes = collect(config('nigerian_banks'))
+            ->map(fn($bank, $key) => is_array($bank) && isset($bank['code']) ? $bank['code'] : $key)
+            ->values()
+            ->all();
+
+        $validated = $request->validate([
+            'phone_number' => [
+                'required',
+                'regex:/^\+234(70|80|81|90|91)\d{8}$/',
+                Rule::unique('monitored_sims', 'phone_number')->where('user_id', $request->user()->id),
+            ],
+            'telco' => ['required', Rule::in(['mtn', 'airtel', 'glo', '9mobile'])],
+            'label' => ['nullable', 'string', 'max:60'],
+            'mode' => ['required', Rule::in(['keep_alive', 'watchdog'])],
+            'bank_codes' => ['required', 'array', 'min:1'],
+            'bank_codes.*' => ['required', 'string', Rule::in($validBankCodes)],
+        ], [
+            'phone_number.regex' => 'Enter a valid 11-digit Nigerian mobile number.',
+            'phone_number.unique' => 'This phone number is already in your SIM Vault.',
+            'bank_codes.required' => 'Select at least one bank linked to this SIM.',
+            'bank_codes.min' => 'Select at least one bank linked to this SIM.',
+        ]);
+
+        DB::transaction(function () use ($request, $validated): void {
             $sim = $request->user()->monitoredSims()->create([
-                'label' => $validated['label'] ?? null,
                 'phone_number' => $validated['phone_number'],
                 'telco' => $validated['telco'],
+                'label' => $validated['label'] ?? null,
                 'mode' => $validated['mode'],
-                'status' => $isKeepAlive ? 'active' : 'dormant',
-                'next_rga_due_at' => $isKeepAlive ? now()->addDays($daysUntilDue) : null,
+                'status' => $validated['mode'] === 'keep_alive' ? 'active' : 'dormant',
+                'next_rga_due_at' => $validated['mode'] === 'keep_alive' ? now()->addDays(120) : null,
             ]);
 
-            $links = collect($validated['bank_keys'])
-                ->unique()
-                ->map(fn(string $key) => ['bank_key' => $key])
-                ->all();
-
-            $sim->bankLinks()->createMany($links);
+            foreach ($validated['bank_codes'] as $bankCode) {
+                $sim->bankLinks()->create([
+                    'bank_key' => $bankCode,
+                ]);
+            }
         });
 
-        return back()->with('success', 'SIM added to your vault.');
+        return back()->with('success', 'SIM added to your vault and USSD kill-switches armed.');
     }
 
     public function toggleMode(Request $request, MonitoredSim $sim): RedirectResponse
     {
         abort_unless($sim->user_id === $request->user()->id, 403);
 
-        $data = $request->validate([
+        $validated = $request->validate([
             'mode' => ['required', Rule::in(['keep_alive', 'watchdog'])],
         ]);
 
-        $isKeepAlive = $data['mode'] === 'keep_alive';
+        $newMode = $validated['mode'];
+
+        // Only set a fresh 120-day timer if the SIM doesn't already have a future due date
+        $nextDueAt = $sim->next_rga_due_at;
+        if ($newMode === 'keep_alive' && (!$nextDueAt || $nextDueAt->isPast())) {
+            $nextDueAt = now()->addDays(120);
+        }
 
         $sim->update([
-            'mode' => $data['mode'],
-            'status' => $isKeepAlive ? 'active' : 'dormant',
-            'next_rga_due_at' => $isKeepAlive ? now()->addDays(120) : null,
+            'mode' => $newMode,
+            'status' => $newMode === 'keep_alive' ? 'active' : 'dormant',
+            'next_rga_due_at' => $nextDueAt,
         ]);
 
-        return back()->with('success', 'Monitoring mode updated.');
+        return back()->with('success', "Switched {$sim->local_number} to " . str_replace('_', '-', $newMode) . ' mode.');
     }
 
     public function destroy(Request $request, MonitoredSim $sim): RedirectResponse

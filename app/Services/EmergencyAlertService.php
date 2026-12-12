@@ -20,7 +20,6 @@ class EmergencyAlertService
             return;
         }
 
-        // 1. Always send urgent HTML Email
         if ($user->alert_via_email && $user->email) {
             try {
                 Mail::to($user->email)->send(new SimWakeupAlertMail($sim));
@@ -32,21 +31,31 @@ class EmergencyAlertService
             }
         }
 
-        // 2. Send Termii SMS & WhatsApp to the separate emergency phone
-        if ($user->emergency_phone && filled(config('services.termii.api_key'))) {
-            $message = $this->buildConciseTextAlert($sim);
-            $recipient = ltrim($user->emergency_phone, '+');
-
-            $this->sendTermiiMessage($recipient, $message, 'dnd'); // 'dnd' channel bypasses Nigerian DND blocks
-
-            if ($user->alert_via_whatsapp) {
-                $this->sendTermiiMessage($recipient, $message, 'whatsapp');
-            }
-        } else {
-            Log::warning('Emergency SMS/WhatsApp skipped (missing emergency_phone or TERMII_API_KEY)', [
+        if (! $user->emergency_phone) {
+            Log::warning('Emergency SMS/WhatsApp skipped (user has no emergency_phone saved)', [
                 'sim_id' => $sim->id,
                 'user_id' => $user->id,
             ]);
+
+            return;
+        }
+
+        $message = $this->buildConciseTextAlert($sim);
+        $recipient = ltrim($user->emergency_phone, '+');
+        $channels = $user->alert_via_whatsapp ? ['dnd', 'whatsapp'] : ['dnd'];
+
+        if (blank(config('services.termii.api_key'))) {
+            Log::info('MOCK TERMII ALERT (set TERMII_API_KEY in .env to send live SMS/WhatsApp)', [
+                'to' => $recipient,
+                'channels' => $channels,
+                'message' => $message,
+            ]);
+
+            return;
+        }
+
+        foreach ($channels as $channel) {
+            $this->sendTermiiMessage($recipient, $message, $channel);
         }
     }
 

@@ -77,8 +77,27 @@ class RequeryPendingTopupJob implements ShouldQueue
             return;
         }
 
+// Still processing on VTPass: release back onto the queue, or refund if final attempt expired
         if ($this->attempts() < $this->tries) {
             $this->release($this->backoff[$this->attempts() - 1] ?? 600);
+
+            return;
         }
+
+        DB::transaction(function () use ($tx, $result) {
+            $lockedTx = WalletTransaction::where('id', $tx->id)->lockForUpdate()->firstOrFail();
+            if ($lockedTx->status !== 'pending') {
+                return;
+            }
+
+            $wallet = Wallet::where('id', $lockedTx->wallet_id)->lockForUpdate()->firstOrFail();
+            $wallet->increment('balance_kobo', $lockedTx->amount_kobo);
+
+            $lockedTx->update([
+                'status' => 'failed',
+                'description' => $lockedTx->description . ' [Timed Out · Refunded]',
+                'provider_payload' => $result['payload'],
+            ]);
+        });
     }
 }
