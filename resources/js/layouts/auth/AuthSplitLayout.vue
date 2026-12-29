@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppLogo from '@/components/AppLogo.vue';
 import { Link } from '@inertiajs/vue3';
 
 withDefaults(
@@ -44,30 +45,8 @@ const setupSteps = [
             />
 
             <div class="relative">
-                <Link href="/" class="inline-flex items-center gap-2.5">
-                    <span class="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/10">
-                        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none">
-                            <path
-                                d="M6 3.5h8.2L19 8.3v10.2A2 2 0 0 1 17 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"
-                                stroke="#FFFFFF"
-                                stroke-width="1.6"
-                                stroke-linejoin="round"
-                            />
-                            <path
-                                d="M8.5 11.5h7v4.5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-4.5Zm2.3 0v5.5m2.4-5.5v5.5"
-                                stroke="#10B981"
-                                stroke-width="1.35"
-                                stroke-linecap="round"
-                            />
-                        </svg>
-                    </span>
-                    <span class="flex flex-col leading-none">
-                        <span class="flex items-center gap-1.5">
-                            <span class="text-[15px] font-bold tracking-tight text-white">SIMGuard</span>
-                            <span class="rounded border border-white/15 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-300">NG</span>
-                        </span>
-                        <span class="mt-0.5 text-[11px] font-medium text-slate-400">SIM Vault &amp; Alert</span>
-                    </span>
+                <Link href="/" class="inline-flex items-center">
+                    <AppLogo theme="dark" subtitle />
                 </Link>
 
                 <div class="mt-14">
@@ -147,25 +126,8 @@ const setupSteps = [
             />
 
             <header class="relative flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/85 px-4 backdrop-blur-sm sm:px-8 lg:border-b-0 lg:bg-transparent lg:backdrop-blur-none">
-                <Link href="/" class="flex items-center gap-2 lg:hidden">
-                    <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B1220]">
-                        <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none">
-                            <path
-                                d="M6 3.5h8.2L19 8.3v10.2A2 2 0 0 1 17 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"
-                                stroke="#FFFFFF"
-                                stroke-width="1.6"
-                                stroke-linejoin="round"
-                            />
-                            <path
-                                d="M8.5 11.5h7v4.5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-4.5Z"
-                                stroke="#10B981"
-                                stroke-width="1.35"
-                            />
-                        </svg>
-                    </span>
-                    <span class="text-sm font-bold tracking-tight text-[#0B1220]">
-                        SIMGuard <span class="font-mono text-[10px] font-semibold text-slate-500">NG</span>
-                    </span>
+                <Link href="/" class="flex items-center lg:hidden">
+                    <AppLogo theme="light" size="sm" />
                 </Link>
 
                 <Link

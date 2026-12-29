@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import AppLogo from '@/components/AppLogo.vue';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
@@ -163,30 +165,8 @@ function toggleFaq(idx: number) {
     <div class="min-h-screen bg-white text-slate-900 antialiased">
         <header class="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-md">
             <div class="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-                <Link href="/" class="flex items-center gap-2.5">
-                    <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0B1220] shadow-sm">
-                        <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none">
-                            <path
-                                d="M6 3.5h8.2L19 8.3v10.2A2 2 0 0 1 17 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"
-                                stroke="#FFFFFF"
-                                stroke-width="1.6"
-                                stroke-linejoin="round"
-                            />
-                            <path
-                                d="M8.5 11.5h7v4.5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-4.5Zm2.3 0v5.5m2.4-5.5v5.5"
-                                stroke="#10B981"
-                                stroke-width="1.35"
-                                stroke-linecap="round"
-                            />
-                        </svg>
-                    </span>
-                    <span class="flex flex-col leading-none">
-                        <span class="flex items-center gap-1.5">
-                            <span class="text-[15px] font-bold tracking-tight text-[#0B1220]">SIMGuard</span>
-                            <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">NG</span>
-                        </span>
-                        <span class="mt-0.5 text-[11px] font-medium text-slate-500">SIM Vault &amp; Alert</span>
-                    </span>
+                <Link href="/" class="flex items-center">
+                    <AppLogo theme="light" subtitle />
                 </Link>
 
                 <nav class="hidden items-center gap-7 text-[13.5px] font-medium text-slate-600 md:flex">
@@ -753,9 +733,7 @@ function toggleFaq(idx: number) {
                         <div class="rounded-2xl border border-white/15 bg-slate-900/90 p-4 shadow-2xl">
                             <div class="flex items-center justify-between border-b border-white/10 pb-3 text-[11px]">
                                 <div class="flex items-center gap-2">
-                                    <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-bold text-white">
-                                        SG
-                                    </span>
+                                    <AppLogoIcon class="h-6 w-6 ring-1 ring-white/15" />
                                     <span class="font-semibold text-white">SIMGuard</span>
                                 </div>
                                 <span class="rounded border border-white/15 bg-white/5 px-2 py-0.5 font-mono text-[10px] text-slate-300">
@@ -1079,24 +1057,7 @@ function toggleFaq(idx: number) {
             <div class="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
                 <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
                     <div class="lg:col-span-2">
-                        <div class="flex items-center gap-2.5">
-                            <span class="flex h-8 w-8 items-center justify-center rounded-md bg-white/10">
-                                <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none">
-                                    <path
-                                        d="M6 3.5h8.2L19 8.3v10.2A2 2 0 0 1 17 20.5H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2Z"
-                                        stroke="#FFFFFF"
-                                        stroke-width="1.6"
-                                        stroke-linejoin="round"
-                                    />
-                                    <path
-                                        d="M8.5 11.5h7v4.5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-4.5Z"
-                                        stroke="#10B981"
-                                        stroke-width="1.35"
-                                    />
-                                </svg>
-                            </span>
-                            <span class="text-sm font-bold text-white">SIMGuard NG</span>
-                        </div>
+                        <AppLogo theme="dark" size="sm" />
                         <p class="mt-3 max-w-sm text-xs leading-relaxed text-slate-400">
                             Automated airtime keep-alive scheduling and silent network monitoring for Nigerian bank-linked phone lines. SIMGuard never requests BVNs, card details, ATM PINs, or OTP codes.
                         </p>
