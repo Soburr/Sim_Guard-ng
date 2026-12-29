@@ -24,7 +24,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::post('/webhooks/paystack', [WalletController::class, 'webhook'])->name('webhooks.paystack');
 
 Route::get('/', function () {
-    return Inertia::render('Welcome');
+    return Inertia::render('Welcome', [
+        'banks' => array_values(config('nigerian_banks', [])),
+    ]);
 })->name('home');
 
 require __DIR__.'/settings.php';
